@@ -18,6 +18,12 @@ class ExtractRangeTest(unittest.TestCase):
             source.write_bytes(b'original')
             output = root / 'result'
             with patch('extract_pdf_range.subprocess.run', return_value=CompletedProcess([], 0, 'header\n  A   1\n\nend\n', '')) as run:
+                extract(source, root / 'page', 11)
+                self.assertEqual((root / 'page' / 'page.txt').read_text(), 'header\n  A   1\n\nend\n')
+                self.assertIsNone(json.loads((root / 'page' / 'provenance.json').read_text())['text_lines_inclusive'])
+                self.assertFalse((root / 'page' / 'selected.txt').exists())
+                with self.assertRaises(ValueError):
+                    extract(source, root / 'partial', 11, 2, None)
                 extract(source, output, 11, 2, 3)
                 self.assertEqual(run.call_args.args[0][1:5], ['-f', '11', '-l', '11'])
                 self.assertEqual((output / 'selected.txt').read_text(), '  A   1\n\n')
