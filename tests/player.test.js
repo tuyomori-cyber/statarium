@@ -26,22 +26,38 @@ test('未定義の参照、重複、欠損や分類付き入力を拒否する',
   }
   assert.throws(() => prepareDataset({...meta, chart: {metric: 'unknown'}}, data));
   assert.throws(() => prepareDataset(meta, {...data, records: data.records.filter(r => !(r.time === 2021 && r.entity === 'a' && r.metric === 'area'))}));
+  assert.throws(() => prepareDataset(meta, {...data, records: data.records.filter(r => r.time !== 2021)}));
 });
 
-test('時点移動と再生・一時停止・終点が一貫する', async () => {
+test('スライダーと再生は同じ連続時点を共有し、停止位置を保つ', () => {
   const events = [];
-  const timeline = createTimeline([2020, 2021, 2022], (...x) => events.push(x), 15);
-  timeline.seek(1);
-  assert.deepEqual(events.at(-1), [2021, 1, false]);
+  let callback, clock = 0;
+  const timeline = createTimeline([2020, 2021, 2022], (...x) => events.push(x), {
+    now: () => clock, schedule: cb => { callback = cb; return 1; }, cancel: () => {}, secondsPerYear: 1
+  });
+  timeline.seek(2020.5);
+  assert.deepEqual(events.at(-1), [2020.5, false]);
   timeline.play();
-  await new Promise(resolve => setTimeout(resolve, 40));
-  assert.deepEqual(events.at(-1), [2022, 2, false]);
-  timeline.play();
-  assert.deepEqual(events.at(-1), [2020, 0, true]);
+  clock = 250; callback(clock);
+  assert.deepEqual(events.at(-1), [2020.75, true]);
   timeline.pause();
-  assert.deepEqual(events.at(-1), [2020, 0, false]);
-  assert.throws(() => timeline.seek(3), RangeError);
+  assert.deepEqual(events.at(-1), [2020.75, false]);
+  timeline.play();
+  clock = 2000; callback(clock);
+  assert.deepEqual(events.at(-1), [2022, false]);
+  timeline.play();
+  assert.deepEqual(events.at(-1), [2020, true]);
+  assert.throws(() => timeline.seek(2023), RangeError);
   timeline.destroy();
+});
+
+test('観測時点間の表示値を時間に比例させ、元データを変えない', async () => {
+  const {valuesAt} = await import('../web/js/renderer.js');
+  const dataset = prepareDataset(meta, data);
+  assert.equal(valuesAt(dataset, 2020.5).find(x => x.id === 'a').value, 90);
+  assert.equal(valuesAt(dataset, 2021).find(x => x.id === 'a').value, 80);
+  assert.equal(dataset.frames.get(2020).find(x => x.id === 'a').value, 100);
+  assert.throws(() => valuesAt(dataset, 2023), RangeError);
 });
 
 test('描画は時点の値を順位順に渡し、対象IDを保持する', async () => {
@@ -52,4 +68,12 @@ test('描画は時点の値を順位順に渡し、対象IDを保持する', asy
   renderer.seek(2021);
   assert.deepEqual(options.at(-1).series[0].data.map(x => [x.id, x.value]), [['b', 95], ['a', 80], ['c', 35], ['other', 0]]);
   renderer.destroy();
+});
+
+test('仕様書の数値形式の例は試作で読み込める', async () => {
+  const spec = await readFile(new URL('../specification/specification_v0.1.0.md', import.meta.url), 'utf8');
+  const section = spec.split('## 6.2 メタデータ')[1].split('## 6.4 項目識別子')[0];
+  const blocks = [...section.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match => JSON.parse(match[1]));
+  assert.equal(blocks.length, 2);
+  assert.deepEqual(prepareDataset(...blocks).times, [2020, 2021]);
 });

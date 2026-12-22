@@ -1,16 +1,37 @@
-export function createTimeline(times, onChange, interval = 1200) {
-  let index = 0, timer = null;
-  const emit = () => onChange(times[index], index, timer !== null);
-  const pause = () => { if (timer !== null) clearInterval(timer); timer = null; emit(); };
+// 時間を唯一の状態として、再生とスライダーの両方から同じ描画を呼ぶ。
+export function createTimeline(times, onChange, options = {}) {
+  const now = options.now ?? (() => performance.now());
+  const schedule = options.schedule ?? (callback => requestAnimationFrame(callback));
+  const cancel = options.cancel ?? (id => cancelAnimationFrame(id));
+  const secondsPerYear = options.secondsPerYear ?? 1.2;
+  const first = times[0], last = times.at(-1);
+  let time = first, frame = null, playing = false, previous = null;
+  const emit = () => onChange(time, playing);
+  const tick = timestamp => {
+    if (!playing) return;
+    if (previous !== null) time = Math.min(last, time + (timestamp - previous) / (secondsPerYear * 1000));
+    previous = timestamp;
+    if (time >= last) { playing = false; frame = null; previous = null; emit(); return; }
+    emit();
+    frame = schedule(tick);
+  };
+  const pause = () => {
+    if (frame !== null) cancel(frame);
+    frame = null; playing = false; previous = null; emit();
+  };
   return {
-    seek(next) { if (!Number.isInteger(next) || next < 0 || next >= times.length) throw new RangeError('時点が範囲外です。'); index = next; emit(); },
-    play() {
-      if (timer !== null || times.length < 2) return;
-      if (index === times.length - 1) index = 0;
-      timer = setInterval(() => { index++; if (index >= times.length - 1) { index = times.length - 1; pause(); } else emit(); }, interval);
+    seek(next) {
+      if (!Number.isFinite(next) || next < first || next > last) throw new RangeError('時点が範囲外です。');
+      time = next;
+      if (playing) previous = now();
       emit();
     },
+    play() {
+      if (playing || first === last) return;
+      if (time >= last) time = first;
+      playing = true; previous = now(); emit(); frame = schedule(tick);
+    },
     pause,
-    destroy() { if (timer !== null) clearInterval(timer); timer = null; }
+    destroy() { if (frame !== null) cancel(frame); frame = null; playing = false; previous = null; }
   };
 }

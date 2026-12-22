@@ -1,15 +1,26 @@
+export function valuesAt(dataset, time) {
+  const times = dataset.times;
+  if (!Number.isFinite(time) || time < times[0] || time > times.at(-1)) throw new RangeError('時点が範囲外です。');
+  if (dataset.frames.has(time)) return dataset.frames.get(time).map(row => ({...row}));
+  const nextIndex = times.findIndex(t => t > time);
+  const leftTime = times[nextIndex - 1], rightTime = times[nextIndex];
+  const ratio = (time - leftTime) / (rightTime - leftTime);
+  const next = new Map(dataset.frames.get(rightTime).map(row => [row.id, row]));
+  return dataset.frames.get(leftTime).map(row => ({...row, value: row.value + (next.get(row.id).value - row.value) * ratio}));
+}
+
 export function createRenderer(element, echarts, dataset) {
   const chart = echarts.init(element);
   chart.setOption({
     grid: {left: 100, right: 85, top: 28, bottom: 38},
     xAxis: {type: 'value', name: dataset.metric.unit},
-    yAxis: {type: 'category', inverse: true, animationDurationUpdate: 700},
-    series: [{type: 'bar', realtimeSort: true, label: {show: true, position: 'right', valueAnimation: true}, data: []}],
-    animationDuration: 0, animationDurationUpdate: 700, animationEasingUpdate: 'linear'
+    yAxis: {type: 'category', inverse: true},
+    series: [{type: 'bar', label: {show: true, position: 'right', formatter: p => Number(p.value.toFixed(1)).toLocaleString()}, data: []}],
+    animation: false
   });
   return {
     seek(time) {
-      const rows = [...dataset.frames.get(time)].sort((a,b) => b.value - a.value || a.id.localeCompare(b.id));
+      const rows = valuesAt(dataset, time).sort((a,b) => b.value - a.value || a.id.localeCompare(b.id));
       chart.setOption({yAxis: {data: rows.map(r => r.name)}, series: [{data: rows.map(r => ({id: r.id, name: r.name, value: r.value}))}]});
     },
     resize() { chart.resize(); },

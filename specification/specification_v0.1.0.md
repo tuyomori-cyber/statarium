@@ -380,74 +380,48 @@ datasets/
 
 ## 6.2 メタデータ
 
+初期のバーチャートレースでは、`id`・`title`・`timeGranularity`・`chartType`・表示する指標を示す `chart.metric` を用いる。`source` には出典を記録する。分野・対象・地域・タグなどの探索用属性は引き続き利用でき、必須性はサイト設計時に検討する。
+
 ```json
 {
-  "id": "japan-rice-production",
-  "title": "都道府県別米生産量の推移",
-  "description": "日本の米生産量の長期推移",
-  "category": "agriculture",
-  "subject": "rice",
-  "metric": "production",
-  "geography": "JP",
-  "geographyLevel": "prefecture",
-  "unit": "t",
-  "timeStart": 1960,
-  "timeEnd": 2025,
+  "id": "example-rice-area",
+  "title": "品種別作付面積（架空）",
   "timeGranularity": "year",
   "chartType": "bar-race",
-  "source": {
-    "publisher": "農林水産省",
-    "title": "",
-    "url": "",
-    "license": "",
-    "retrievedAt": ""
-  },
-  "videoUrl": "",
-  "tags": [
-    "農業",
-    "米",
-    "都道府県"
-  ]
+  "chart": {"metric": "area"},
+  "source": {"publisher": "架空", "title": "表示確認用", "url": "", "license": "", "retrievedAt": ""}
 }
 ```
 
-上記はデータ形式の例であり、実際の統計対象期間や出典を確定したものではない。
+架空の表示確認用の例であり、空欄は公開資料の出典確認が済んだことを示さない。公開に際して出典・取得日・利用条件・加工内容を確認する。
 
 ## 6.3 統計データ
 
 ```json
 {
   "entities": [
-    {
-      "id": "JP-21",
-      "name": "岐阜県"
-    },
-    {
-      "id": "JP-23",
-      "name": "愛知県"
-    }
+    {"id": "a", "name": "品種A", "kind": "item"},
+    {"id": "b", "name": "品種B", "kind": "item"},
+    {"id": "other", "name": "その他", "kind": "other"},
+    {"id": "total", "name": "合計", "kind": "total"}
   ],
+  "metrics": [{"id": "area", "name": "作付面積", "unit": "ha"}],
   "records": [
-    {
-      "time": 2000,
-      "entity": "JP-21",
-      "value": 100
-    },
-    {
-      "time": 2000,
-      "entity": "JP-23",
-      "value": 200
-    },
-    {
-      "time": 2010,
-      "entity": "JP-21",
-      "value": 90
-    }
+    {"time": 2020, "entity": "a", "metric": "area", "value": 100},
+    {"time": 2020, "entity": "b", "metric": "area", "value": 80},
+    {"time": 2020, "entity": "other", "metric": "area", "value": 20},
+    {"time": 2020, "entity": "total", "metric": "area", "value": 200},
+    {"time": 2021, "entity": "a", "metric": "area", "value": 90},
+    {"time": 2021, "entity": "b", "metric": "area", "value": 110},
+    {"time": 2021, "entity": "other", "metric": "area", "value": 0},
+    {"time": 2021, "entity": "total", "metric": "area", "value": 200}
   ]
 }
 ```
 
-数値は説明用の架空データである。
+数値は架空である。`entities` は対象のID、名前、種別 `kind`（`item`、`other`、`subtotal`、`total`）を持つ。`metrics` は指標のID、名前、単位を持ち、各記録は整数年 `time`、対象ID `entity`、指標ID `metric`、数値 `value` を持つ。分類なしの記録では年・対象・指標の組を重複させない。ID・名前・単位は空でなく、対象と指標のIDはそれぞれ重複しない。参照先は定義され、値は有限な数値とする。0と欠損は区別し、負値を一律に禁止しない。
+
+初期の描画は指定した指標の `item` と `other` を対象とし、`subtotal` と `total` を含めない。複数指標を同じランキングに混ぜない。観測の分類は任意であり、その具体的な形式や選択・表示は未確定。欠損状態や補完値の表現、補完方法・範囲も未確定である。試作は分類付き・欠損・対象の出入りを受け付けないが、共通形式の恒久的な制約ではない。
 
 ## 6.4 項目識別子
 
@@ -459,7 +433,7 @@ datasets/
 
 ## 6.5 拡張性
 
-共通データは時間、対象、指標、分類、値の5概念を考慮し、分類は任意とする。地域は対象の属性または識別子として管理する。個別項目・その他・小計・合計を区別できるようにし、初期表示では個別項目とその他を対象に、小計・合計を含めない。描画設定はメタデータに置く。具体的なフィールド名、欠損補完の方法や複数指標の扱いは検討中であり、上記の例を確定スキーマとはしない。
+共通データは時間、対象、指標、分類、値の5概念を考慮し、分類は任意とする。地域は対象の属性または識別子として管理する。個別項目・その他・小計・合計を区別できるようにし、初期表示では個別項目とその他を対象に、小計・合計を含めない。描画設定はメタデータに置く。欠損補完の方法や分類の具体的な表現は検討中である。
 
 地図で用いる地域境界などの地理データは、必要になった段階で観測データとの対応を検討する。
 ---

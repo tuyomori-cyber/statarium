@@ -29,6 +29,7 @@ export function prepareDataset(meta, data) {
   }
   if (!frames.size) throw new Error('表示できる記録がありません。');
   const times = [...frames.keys()].sort((a, b) => a - b);
+  if (times.some((time, index) => index > 0 && time !== times[index - 1] + 1)) throw new Error('連続しない観測年の扱いは未対応です。');
   // 欠損補完の仕様が決まるまでは、対象の出入りを含む入力を受け付けない。
   const expected = frames.get(times[0]).map(x => x.id).sort().join('\u0000');
   if (times.some(time => frames.get(time).map(x => x.id).sort().join('\u0000') !== expected)) throw new Error('時点ごとの対象が一致しません。欠損の扱いは未対応です。');

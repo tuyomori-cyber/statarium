@@ -14,12 +14,16 @@ try {
   byId('source').textContent = `出典：${meta.source?.publisher || '未設定'} ${meta.source?.title || ''}`;
   const renderer = createRenderer(byId('chart'), globalThis.echarts, dataset);
   const slider = byId('time');
-  slider.max = dataset.times.length - 1;
-  const timeline = createTimeline(dataset.times, (time, index, playing) => {
+  slider.min = dataset.times[0];
+  slider.max = dataset.times.at(-1);
+  slider.step = 'any';
+  const timeline = createTimeline(dataset.times, (time, playing) => {
     renderer.seek(time);
-    slider.value = index;
-    slider.setAttribute('aria-valuetext', `${time}年`);
-    byId('year').textContent = `${time}年`;
+    slider.value = time;
+    const observed = dataset.frames.has(time);
+    const label = observed ? `${time}年` : `${time.toFixed(2)}年（表示上の補間）`;
+    slider.setAttribute('aria-valuetext', label);
+    byId('year').textContent = label;
     byId('play').disabled = playing;
     byId('pause').disabled = !playing;
   });
