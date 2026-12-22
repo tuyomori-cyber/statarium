@@ -1,0 +1,14 @@
+# Statarium
+
+公開統計の時間的な変化を可視化し、Webと動画で楽しむプロジェクトです。
+
+- [統合仕様書](specification/specification_v0.1.0.md)
+- [ロードマップ](specification/roadmap.md)
+- [現在地と次の作業](todo.md)
+- [詳細設計](docs/design/README.md)
+- [受入試験仕様](tests/受入試験仕様_v0.1.0.md)
+- [作業報告](report/development-report.md)
+
+初期構築段階です。実装、公開、受入試験はいずれも未実施です。
+
+統計原本は `workspace/sources/` に保管します。原本は Git の追跡対象外です。
