@@ -33,21 +33,37 @@ test('スライダーと再生は同じ連続時点を共有し、停止位置�
   const events = [];
   let callback, clock = 0;
   const timeline = createTimeline([2020, 2021, 2022], (...x) => events.push(x), {
-    now: () => clock, schedule: cb => { callback = cb; return 1; }, cancel: () => {}, secondsPerYear: 1
+    schedule: cb => { callback = cb; return 1; }, cancel: () => {}, secondsPerYear: 1
   });
   timeline.seek(2020.5);
   assert.deepEqual(events.at(-1), [2020.5, false]);
   timeline.play();
+  callback(clock);
   clock = 250; callback(clock);
   assert.deepEqual(events.at(-1), [2020.75, true]);
   timeline.pause();
   assert.deepEqual(events.at(-1), [2020.75, false]);
   timeline.play();
+  callback(clock);
   clock = 2000; callback(clock);
   assert.deepEqual(events.at(-1), [2022, false]);
   timeline.play();
   assert.deepEqual(events.at(-1), [2020, true]);
   assert.throws(() => timeline.seek(2023), RangeError);
+  timeline.destroy();
+});
+
+test('初回フレームの時刻がボタン押下時より古くても再生が進む', () => {
+  const events = [];
+  let callback;
+  const timeline = createTimeline([2020, 2021], (...event) => events.push(event), {
+    schedule: cb => { callback = cb; return 1; }, cancel: () => {}, secondsPerYear: 1
+  });
+  timeline.play();
+  callback(99);
+  assert.deepEqual(events.at(-1), [2020, true]);
+  callback(199);
+  assert.deepEqual(events.at(-1), [2020.1, true]);
   timeline.destroy();
 });
 
