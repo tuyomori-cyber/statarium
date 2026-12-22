@@ -101,8 +101,11 @@ test('アプリ起動時に最初の観測年を表示し、スライダー入�
     nodes.set(id, {textContent: '', value: '', hidden: false, setAttribute() {}, addEventListener(type, callback) { handlers.set(`${id}:${type}`, callback); }});
   }
   const options = [];
-  const saved = {document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, echarts: globalThis.echarts};
+  let animationFrame;
+  const saved = {document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, echarts: globalThis.echarts, requestAnimationFrame: globalThis.requestAnimationFrame, cancelAnimationFrame: globalThis.cancelAnimationFrame};
   try {
+    globalThis.requestAnimationFrame = callback => { animationFrame = callback; return 1; };
+    globalThis.cancelAnimationFrame = () => {};
     globalThis.document = {getElementById: id => nodes.get(id)};
     globalThis.window = {addEventListener() {}};
     globalThis.fetch = async url => ({ok: true, json: async () => url.endsWith('meta.json') ? meta : data});
@@ -112,6 +115,14 @@ test('アプリ起動時に最初の観測年を表示し、スライダー入�
     assert.equal(nodes.get('year').textContent, '2020年');
     assert.equal(Number(nodes.get('time').value), 2020);
     assert.equal(options.at(-1).series[0].data.find(row => row.id === 'a').value, 100);
+    handlers.get('play:click')();
+    assert.equal(nodes.get('play').disabled, true);
+    animationFrame(99);
+    animationFrame(219);
+    assert.equal(Number(nodes.get('time').value), 2020.1);
+    assert.match(nodes.get('year').textContent, /2020\.10年/);
+    handlers.get('pause:click')();
+    assert.equal(nodes.get('play').disabled, false);
     nodes.get('time').value = '2020.5';
     handlers.get('time:input')();
     assert.match(nodes.get('year').textContent, /2020\.50年（表示上の補間）/);
