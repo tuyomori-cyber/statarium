@@ -4,7 +4,7 @@
 
 ## 考え方
 
-既存仕様に沿って `meta.json`（説明・出典・表示の選択）と `data.json`（対象・指標・観測値）を分ける。観測値は時間・対象・指標・任意の分類・値という縦持ちとし、値の単位や意味は指標で定義する。地域は必要に応じ対象の識別子または属性として持つ。分類は任意とする。個別項目・その他・小計・合計を区別し、初期表示では前二者を用いる。具体的な符号やフィールド名は未確定。
+既存仕様に沿って `meta.json`（説明・出典・表示の選択）と `data.json`（対象・指標・観測値）を分ける。観測値は時間・対象・指標・任意の分類・値という縦持ちとし、値の単位や意味は指標で定義する。地域は必要に応じ対象の識別子または属性として持つ。分類は任意とする。個別項目・その他・小計・合計を区別し、初期表示では前二者を用いる。具体的な符号やフィールド名は以下の案とし、確定前に確認する。
 
 ### 例：meta.json
 
@@ -30,16 +30,23 @@
 ```json
 {
   "entities": [
-    { "id": "variety-a", "name": "品種A" },
-    { "id": "variety-b", "name": "品種B" }
+    { "id": "variety-a", "name": "品種A", "kind": "item" },
+    { "id": "variety-b", "name": "品種B", "kind": "item" },
+    { "id": "other", "name": "その他", "kind": "other" },
+    { "id": "subtotal", "name": "小計", "kind": "subtotal" }
   ],
   "metrics": [
     { "id": "area", "name": "作付面積", "unit": "ha" },
     { "id": "share", "name": "作付比率", "unit": "%" }
   ],
+  "categories": [
+    { "id": "example-category", "name": "分類例" }
+  ],
   "records": [
     { "time": 2020, "entity": "variety-a", "metric": "area", "value": 100 },
     { "time": 2020, "entity": "variety-b", "metric": "area", "value": 80 },
+    { "time": 2020, "entity": "other", "metric": "area", "value": 20 },
+    { "time": 2020, "entity": "subtotal", "metric": "area", "value": 200 },
     { "time": 2021, "entity": "variety-a", "metric": "area", "value": 90 },
     { "time": 2021, "entity": "variety-b", "metric": "area", "value": 110 },
     { "time": 2021, "entity": "variety-a", "metric": "share", "value": 30 }
@@ -48,6 +55,25 @@
 ```
 
 数値はすべて架空であり、割合の母数や他のデータは示していない。比率の記録は複数指標の構造を示すためのもので、この例から比率を算出しない。初期Playerは指定指標 `area` のみ使用する。名称や構造は設計判断前の例。
+
+## フィールドと読み取り規則の具体案
+
+| 場所 | フィールド | 案 |
+|---|---|---|
+| meta | `id`, `title` | 空でない文字列。データセット識別子と表示名 |
+| meta | `timeGranularity` | 初期案は `year`。年産の年は整数で表す |
+| meta | `source` | `publisher`, `title`, `url`, `license`, `retrievedAt` を記録。公開前に確認する |
+| meta | `chartType`, `chart.metric` | 初期は `bar-race` と表示指標のID |
+| data | `entities` | `id`, `name`, `kind` を持つ対象。`kind` は `item`, `other`, `subtotal`, `total` |
+| data | `metrics` | `id`, `name`, `unit` を持つ指標 |
+| data | `categories` | 任意の分類定義の配列。各要素は `id`, `name` |
+| data | `records` | `time`, `entity`, `metric`, `value` と任意の `category`。IDは各定義を参照 |
+
+分類がある場合は、どの分類を表示するか指定する必要がある。分類なしと分類付き、また複数の分類を同時に棒として混在させない。初期Playerの分類選択の具体的な設定と処理は未確定で、分類付きデータの表示対応は初期実装に含めるか別途決める。分類のない初期例はそのまま表示できる。
+
+「その他」は内訳が時点ごとに変わり得る集計項目として `other` に区別する。複数のその他・小計がある場合は対象IDを別にする。`subtotal` と `total` は保持できるが初期表示から除く。分類なしは合計の意味を持たない。
+
+欠損、推計、補完の記録形式はこの数値例では決めない。未決の状態を数値で埋めず、補完方法や適用条件も未確定とする。補完済みの記録を含むデータの検証・描画は、その表現の決定後に定める。
 
 ## 初期版の候補と検証
 
@@ -72,7 +98,7 @@
 
 ## 次の段階
 
-補完の方法・適用条件・補完できない場合の動作と、具体的なフィールド名を決めたうえで、仕様書の例と受入条件を具体化する。データ抽出や公開の前に出典・利用条件を確認し、対象値と注記を原本と照合する。
+補完の方法・適用条件・補完できない場合の動作を保留し、確定済み部分の設計と受入観点を先に具体化する。データ抽出や公開の前に出典・利用条件を確認し、対象値と注記を原本と照合する。
 
 ## 欠損補完の検討
 
