@@ -6,3 +6,8 @@
 
 # ローカル依存関係
 /node_modules/
+
+# Pythonの実行環境・キャッシュ
+.venv/
+__pycache__/
+*.py[cod]

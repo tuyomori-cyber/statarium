@@ -1,0 +1,5 @@
+year,group,name,kind,recommended,area,share,page,position
+2022,米,品種A,item,yes,100,60,1,row1
+2022,米,その他,other,no,40,40,1,row2
+2023,米,品種A,item,yes,110,65,1,row1
+2023,米,その他,other,no,30,35,1,row2

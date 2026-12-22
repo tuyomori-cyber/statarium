@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {prepareDataset} from '../web/js/data.js';
+const directory = process.argv[2];
+if (!directory) throw new Error('生成先ディレクトリを指定してください');
+const meta = JSON.parse(await readFile(join(directory, 'meta.json'), 'utf8'));
+const data = JSON.parse(await readFile(join(directory, 'data.json'), 'utf8'));
+const result = prepareDataset(meta, data);
+assert.ok(result.times.length);
+console.log(`Player読込検証: ${result.times.length}時点、${data.records.length}記録`);

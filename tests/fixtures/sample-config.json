@@ -1,0 +1,5 @@
+{
+  "meta": {"id":"fictional", "title":"架空資料", "timeGranularity":"year", "chartType":"bar-race", "chart":{"metric":"area"}, "source":{"publisher":"架空", "title":"架空", "url":"", "license":"", "retrievedAt":""}},
+  "metrics": [{"id":"area", "name":"面積", "unit":"ha", "column":"area"}, {"id":"share", "name":"比率", "unit":"%", "column":"share"}],
+  "entities": [{"id":"a", "name":"品種A", "group":"米", "source_name":"品種A", "kind":"item"}, {"id":"other", "name":"その他", "group":"米", "source_name":"その他", "kind":"other"}]
+}
