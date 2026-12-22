@@ -49,12 +49,13 @@
     { "time": 2020, "entity": "subtotal", "metric": "area", "value": 200 },
     { "time": 2021, "entity": "variety-a", "metric": "area", "value": 90 },
     { "time": 2021, "entity": "variety-b", "metric": "area", "value": 110 },
+    { "time": 2021, "entity": "other", "metric": "area", "value": 0 },
     { "time": 2021, "entity": "variety-a", "metric": "share", "value": 30 }
   ]
 }
 ```
 
-数値はすべて架空であり、割合の母数や他のデータは示していない。比率の記録は複数指標の構造を示すためのもので、この例から比率を算出しない。初期Playerは指定指標 `area` のみ使用する。名称や構造は設計判断前の例。
+数値はすべて架空であり、割合の母数や他のデータは示していない。比率の記録は複数指標の構造を示すためのもので、この例から比率を算出しない。初期Playerは指定指標 `area` のみ使用する。その他は2020・2021年とも記載し、対象集合を揃えている。名称や構造は設計判断前の例。
 
 ## フィールドと読み取り規則の具体案
 
