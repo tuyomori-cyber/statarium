@@ -1,0 +1,9 @@
+{
+  "id": "example",
+  "title": "架空の品種別作付面積",
+  "description": "表示確認用の架空データです。",
+  "timeGranularity": "year",
+  "source": {"publisher": "架空", "title": "表示確認用データ", "url": "", "license": "", "retrievedAt": ""},
+  "chartType": "bar-race",
+  "chart": {"metric": "area"}
+}

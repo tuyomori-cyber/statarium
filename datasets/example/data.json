@@ -1,0 +1,28 @@
+{
+  "entities": [
+    {"id": "a", "name": "品種A", "kind": "item"},
+    {"id": "b", "name": "品種B", "kind": "item"},
+    {"id": "c", "name": "品種C", "kind": "item"},
+    {"id": "other", "name": "その他", "kind": "other"},
+    {"id": "total", "name": "合計", "kind": "total"}
+  ],
+  "metrics": [{"id": "area", "name": "作付面積", "unit": "ha"}, {"id": "share", "name": "作付比率", "unit": "%"}],
+  "records": [
+    {"time": 2020, "entity": "a", "metric": "area", "value": 100},
+    {"time": 2020, "entity": "b", "metric": "area", "value": 70},
+    {"time": 2020, "entity": "c", "metric": "area", "value": 20},
+    {"time": 2020, "entity": "other", "metric": "area", "value": 10},
+    {"time": 2020, "entity": "total", "metric": "area", "value": 200},
+    {"time": 2021, "entity": "a", "metric": "area", "value": 80},
+    {"time": 2021, "entity": "b", "metric": "area", "value": 95},
+    {"time": 2021, "entity": "c", "metric": "area", "value": 35},
+    {"time": 2021, "entity": "other", "metric": "area", "value": 0},
+    {"time": 2021, "entity": "total", "metric": "area", "value": 210},
+    {"time": 2022, "entity": "a", "metric": "area", "value": 65},
+    {"time": 2022, "entity": "b", "metric": "area", "value": 110},
+    {"time": 2022, "entity": "c", "metric": "area", "value": 50},
+    {"time": 2022, "entity": "other", "metric": "area", "value": 5},
+    {"time": 2022, "entity": "total", "metric": "area", "value": 230},
+    {"time": 2020, "entity": "a", "metric": "share", "value": 50}
+  ]
+}

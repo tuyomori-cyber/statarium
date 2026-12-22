@@ -3,3 +3,6 @@
 !/workspace/sources/.gitkeep
 /workspace/extracted/
 /workspace/videos/
+
+# ローカル依存関係
+/node_modules/
