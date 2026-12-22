@@ -5,8 +5,13 @@ export function valuesAt(dataset, time) {
   const nextIndex = times.findIndex(t => t > time);
   const leftTime = times[nextIndex - 1], rightTime = times[nextIndex];
   const ratio = (time - leftTime) / (rightTime - leftTime);
-  const next = new Map(dataset.frames.get(rightTime).map(row => [row.id, row]));
-  return dataset.frames.get(leftTime).map(row => ({...row, value: row.value + (next.get(row.id).value - row.value) * ratio}));
+  const left = new Map(dataset.frames.get(leftTime).map(row => [row.id, row]));
+  const right = new Map(dataset.frames.get(rightTime).map(row => [row.id, row]));
+  return [...new Set([...left.keys(), ...right.keys()])].map(id => {
+    const a = left.get(id), b = right.get(id);
+    if (a && b) return {...a, value: a.value + (b.value - a.value) * ratio};
+    return {...(a || b), opacity: a ? 1 - ratio : ratio, sourceYear: a ? leftTime : rightTime};
+  });
 }
 
 export function createRenderer(element, echarts, dataset) {
@@ -15,13 +20,13 @@ export function createRenderer(element, echarts, dataset) {
     grid: {left: 100, right: 85, top: 28, bottom: 38},
     xAxis: {type: 'value', name: dataset.metric.unit},
     yAxis: {type: 'category', inverse: true},
-    series: [{type: 'bar', label: {show: true, position: 'right', formatter: p => Number(p.value.toFixed(1)).toLocaleString()}, data: []}],
+    series: [{type: 'bar', label: {show: true, position: 'right', formatter: p => `${Number(p.value.toFixed(1)).toLocaleString()}${p.data.sourceYear ? `（${p.data.sourceYear}年の値）` : ''}`}, data: []}],
     animation: false
   });
   return {
     seek(time) {
       const rows = valuesAt(dataset, time).sort((a,b) => b.value - a.value || a.id.localeCompare(b.id));
-      chart.setOption({yAxis: {data: rows.map(r => r.name)}, series: [{data: rows.map(r => ({id: r.id, name: r.name, value: r.value}))}]});
+      chart.setOption({yAxis: {data: rows.map(r => ({value: r.name, textStyle: {color: `rgba(51,51,51,${r.opacity ?? 1})`}}))}, series: [{data: rows.map(r => ({id: r.id, name: r.name, value: r.value, sourceYear: r.sourceYear, itemStyle: {opacity: r.opacity ?? 1}, label: {color: `rgba(51,51,51,${r.opacity ?? 1})`}}))}]});
     },
     resize() { chart.resize(); },
     destroy() { chart.dispose(); }

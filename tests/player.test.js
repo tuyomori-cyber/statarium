@@ -76,6 +76,34 @@ test('観測時点間の表示値を時間に比例させ、元データを変�
   assert.throws(() => valuesAt(dataset, 2023), RangeError);
 });
 
+test('欠損の前後は掲載値の長さを保ち、透明度だけを変える', async () => {
+  const {valuesAt, createRenderer} = await import('../web/js/renderer.js');
+  const m = {...meta, chart: {metric: 'area'}};
+  const d = {entities: [{id: 'a', name: 'A', kind: 'item'}, {id: 'b', name: 'B', kind: 'item'}], metrics: [{id: 'area', name: '面積', unit: 'ha'}], records: [
+    {time: 2020, entity: 'a', metric: 'area', value: 80}, {time: 2020, entity: 'b', metric: 'area', value: 0},
+    {time: 2021, entity: 'a', metric: 'area', value: null, status: 'unlisted'}, {time: 2021, entity: 'b', metric: 'area', value: 10},
+    {time: 2022, entity: 'a', metric: 'area', value: 90}, {time: 2022, entity: 'b', metric: 'area', value: 20}
+  ]};
+  const ds = prepareDataset(m, d);
+  assert.deepEqual(valuesAt(ds, 2020).find(x => x.id === 'b').value, 0);
+  assert.deepEqual(valuesAt(ds, 2020.5).find(x => x.id === 'a'), {id: 'a', name: 'A', value: 80, opacity: .5, sourceYear: 2020});
+  assert.equal(valuesAt(ds, 2021).some(x => x.id === 'a'), false);
+  assert.deepEqual(valuesAt(ds, 2021.5).find(x => x.id === 'a'), {id: 'a', name: 'A', value: 90, opacity: .5, sourceYear: 2022});
+  const options = [];
+  const renderer = createRenderer({}, {init: () => ({setOption: o => options.push(o), resize() {}, dispose() {}})}, ds);
+  renderer.seek(2020.5);
+  const out = options.at(-1);
+  assert.equal(out.series[0].data[0].itemStyle.opacity, .5);
+  assert.match(out.series[0].data[0].label.color, /0\.5/);
+  assert.match(out.yAxis.data[0].textStyle.color, /0\.5/);
+  assert.equal(out.series[0].data[0].sourceYear, 2020);
+  renderer.seek(2021);
+  assert.equal(options.at(-1).series[0].data.some(x => x.id === 'a'), false);
+  renderer.seek(2020.5);
+  assert.equal(options.at(-1).series[0].data[0].itemStyle.opacity, .5);
+  renderer.destroy();
+});
+
 test('描画は時点の値を順位順に渡し、対象IDを保持する', async () => {
   const {createRenderer} = await import('../web/js/renderer.js');
   const options = [];

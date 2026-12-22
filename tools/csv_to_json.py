@@ -33,6 +33,10 @@ def convert(csv_path, config_path, output):
             raise ValueError('対象対応表が不正または重複しています')
         mapping[key] = entity
         ids.add(entity['id'])
+    missing = config.get('missing')
+    if missing is not None:
+        if not isinstance(missing, dict) or set(missing) != {'start', 'end', 'symbols', 'unlisted'} or not all(type(missing[k]) is int for k in ('start', 'end')) or not 1 <= missing['start'] <= missing['end'] <= 9999 or not isinstance(missing['unlisted'], list) or not isinstance(missing['symbols'], dict) or any(not isinstance(k, str) or not isinstance(v, str) or not v.strip() for k, v in missing['symbols'].items()):
+            raise ValueError('欠損設定が不正です')
     records, seen, used = [], set(), set()
     with Path(csv_path).open(encoding='utf-8-sig', newline='') as stream:
         reader = csv.DictReader(stream)
@@ -49,30 +53,57 @@ def convert(csv_path, config_path, output):
                 raise ValueError(f'{lineno}行: 年が不正です')
             if row['recommended'] not in ('yes', 'no') or not row['page'].isdigit() or not row['position'].strip():
                 raise ValueError(f'{lineno}行: 原表の記録が不正です')
+            if missing is not None and not missing['start'] <= int(row['year']) <= missing['end']:
+                raise ValueError(f'{lineno}行: 年が対象範囲外です')
             used.add(entity['id'])
             for metric in metrics:
                 raw = row[metric['column']].strip()
-                if not re.fullmatch(r'[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?', raw):
-                    raise ValueError(f'{lineno}行: {metric["column"]}は数値ではありません: {raw!r}')
-                raw = raw.replace(',', '')
-                try:
-                    number = float(raw)
-                except ValueError:
-                    raise ValueError(f'{lineno}行: {metric["column"]}は数値ではありません: {raw!r}') from None
-                if not math.isfinite(number):
-                    raise ValueError(f'{lineno}行: 有限数ではありません')
-                if number < 0:
-                    print(f'警告: {lineno}行 {metric["column"]} が負値です: {number}', file=sys.stderr)
+                is_missing = missing is not None and (raw == '' or raw in missing['symbols'])
+                if is_missing:
+                    number = None
+                else:
+                    if not re.fullmatch(r'[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?', raw):
+                        raise ValueError(f'{lineno}行: {metric["column"]}は数値ではありません: {raw!r}')
+                    number = float(raw.replace(',', ''))
+                    if not math.isfinite(number):
+                        raise ValueError(f'{lineno}行: 有限数ではありません')
+                    if number < 0:
+                        print(f'警告: {lineno}行 {metric["column"]} が負値です: {number}', file=sys.stderr)
                 record_key = (int(row['year']), entity['id'], metric['id'])
                 if record_key in seen:
                     raise ValueError(f'{lineno}行: 年・対象・指標が重複しています')
                 seen.add(record_key)
-                records.append({'time': record_key[0], 'entity': entity['id'], 'metric': metric['id'], 'value': int(number) if number.is_integer() else number})
+                record = {'time': record_key[0], 'entity': entity['id'], 'metric': metric['id'], 'value': None if is_missing else int(number) if number.is_integer() else number}
+                if is_missing:
+                    record.update(status='blank' if raw == '' else 'symbol', raw=raw)
+                    if raw:
+                        record['meaning'] = missing['symbols'][raw]
+                records.append(record)
     if not records:
         raise ValueError('記録がありません')
+    if missing is not None:
+        unlisted = set()
+        for entry in missing['unlisted']:
+            if not isinstance(entry, dict) or set(entry) != {'year', 'entity'} or type(entry['year']) is not int or not missing['start'] <= entry['year'] <= missing['end'] or entry['entity'] not in used:
+                raise ValueError('未掲載の指定が不正です')
+            pair = (entry['year'], entry['entity'])
+            if pair in unlisted:
+                raise ValueError('未掲載の指定が重複しています')
+            unlisted.add(pair)
+        for entity_id in sorted(used):
+            for year in range(missing['start'], missing['end'] + 1):
+                for metric in metrics:
+                    key = (year, entity_id, metric['id'])
+                    if (year, entity_id) in unlisted:
+                        if key in seen:
+                            raise ValueError('未掲載とCSVの記録が重複しています')
+                        records.append({'time': year, 'entity': entity_id, 'metric': metric['id'], 'value': None, 'status': 'unlisted'})
+                    elif key not in seen:
+                        raise ValueError(f'{year}年 {entity_id} の記録または未掲載指定がありません')
     history = {}
     for record in records:
-        history.setdefault((record['entity'], record['metric']), []).append((record['time'], record['value']))
+        if record['value'] is not None:
+            history.setdefault((record['entity'], record['metric']), []).append((record['time'], record['value']))
     for key, values in history.items():
         for (year1, value1), (year2, value2) in zip(sorted(values), sorted(values)[1:]):
             if value1 != 0 and abs(value2) > abs(value1) * 2:
