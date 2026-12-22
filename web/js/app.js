@@ -31,7 +31,7 @@ try {
   byId('play').addEventListener('click', () => timeline.play());
   byId('pause').addEventListener('click', () => timeline.pause());
   window.addEventListener('resize', () => renderer.resize());
-  timeline.seek(0);
+  timeline.seek(dataset.times[0]);
 } catch (error) {
   byId('error').textContent = error.message;
   byId('controls').hidden = true;

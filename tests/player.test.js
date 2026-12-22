@@ -77,3 +77,32 @@ test('仕様書の数値形式の例は試作で読み込める', async () => {
   assert.equal(blocks.length, 2);
   assert.deepEqual(prepareDataset(...blocks).times, [2020, 2021]);
 });
+
+test('アプリ起動時に最初の観測年を表示し、スライダー入力と描画が連動する', async () => {
+  const nodes = new Map();
+  const handlers = new Map();
+  for (const id of ['title', 'description', 'source', 'chart', 'time', 'year', 'play', 'pause', 'error', 'controls']) {
+    nodes.set(id, {textContent: '', value: '', hidden: false, setAttribute() {}, addEventListener(type, callback) { handlers.set(`${id}:${type}`, callback); }});
+  }
+  const options = [];
+  const saved = {document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, echarts: globalThis.echarts};
+  try {
+    globalThis.document = {getElementById: id => nodes.get(id)};
+    globalThis.window = {addEventListener() {}};
+    globalThis.fetch = async url => ({ok: true, json: async () => url.endsWith('meta.json') ? meta : data});
+    globalThis.echarts = {init: () => ({setOption: option => options.push(option), resize() {}, dispose() {}})};
+    await import('../web/js/app.js');
+    assert.equal(nodes.get('error').textContent, '');
+    assert.equal(nodes.get('year').textContent, '2020年');
+    assert.equal(Number(nodes.get('time').value), 2020);
+    assert.equal(options.at(-1).series[0].data.find(row => row.id === 'a').value, 100);
+    nodes.get('time').value = '2020.5';
+    handlers.get('time:input')();
+    assert.match(nodes.get('year').textContent, /2020\.50年（表示上の補間）/);
+    assert.equal(options.at(-1).series[0].data.find(row => row.id === 'a').value, 90);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
+    }
+  }
+});
