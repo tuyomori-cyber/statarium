@@ -264,3 +264,41 @@ test('出現と消失は順位移動とは別の400msで滑らかに動く', asy
   assert.deepEqual(layoutAt(ds, 2020.7).rows.map(row => row.id), ['b']);
   assert.equal(layoutAt(ds, 2020.3, {appearanceMs: 800}).rows.length, 2);
 });
+
+test('可変軸は急増減・負値・欠損の値を含み、時点から連続して求まる', async () => {
+  const {axisAt, valuesAt} = await import('../web/js/renderer.js');
+  const ds = {times: [2020, 2021, 2022, 2023], frames: new Map([
+    [2020, [{id: 'a', name: 'A', value: 0}]],
+    [2021, [{id: 'a', name: 'A', value: 1000}]],
+    [2022, [{id: 'a', name: 'A', value: -2000}, {id: 'b', name: 'B', value: 5000}]],
+    [2023, []]
+  ])};
+  for (let i = 0; i <= 300; i++) {
+    const time = 2020 + i / 100;
+    const axis = axisAt(ds, time);
+    assert.ok(axis.min < axis.max);
+    for (const row of valuesAt(ds, time)) assert.ok(row.value >= axis.min && row.value <= axis.max);
+  }
+  const before = axisAt(ds, 2021 - 1e-7), at = axisAt(ds, 2021), after = axisAt(ds, 2021 + 1e-7);
+  assert.ok(Math.abs(before.max - at.max) < .01 && Math.abs(after.max - at.max) < .01);
+  axisAt(ds, 2022.5);
+  assert.deepEqual(axisAt(ds, 2021.25), axisAt(ds, 2021.25));
+  const zeros = {times: [2020, 2021], frames: new Map([[2020, [{id:'z', value:0}]], [2021, [{id:'z', value:0}]]])};
+  assert.deepEqual(axisAt(zeros, 2020.5), {min: 0, max: 1});
+  assert.throws(() => axisAt(ds, 2024), RangeError);
+});
+
+test('横軸線は棒の上ではなくグラフ下端に置かれる', async () => {
+  const echarts = await import('echarts');
+  const {createRenderer} = await import('../web/js/renderer.js');
+  let chart;
+  const renderer = createRenderer(null, {init: () => chart = echarts.init(null, null, {renderer:'svg', ssr:true, width:900, height:380})}, prepareDataset(meta, data));
+  renderer.seek(2020);
+  const svg = chart.renderToSVGString();
+  assert.match(svg, /M120 342\.5L750 342\.5/);
+  assert.doesNotMatch(svg, /M120 38\.5L750 38\.5/);
+  renderer.seek(2020.1234);
+  const labels = [...chart.renderToSVGString().matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map(match => match[1]);
+  assert.ok(labels.every(label => !/\d\.\d{7,}/.test(label)));
+  renderer.destroy();
+});

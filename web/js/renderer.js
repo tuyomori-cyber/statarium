@@ -102,13 +102,46 @@ export function layoutAt(dataset, time, options = {}) {
   return {count, rows: positions.sort(rank)};
 }
 
+// 隣接年の値を包む範囲を各年に用意し、その間を補間する。
+// 出入りする値も範囲内に入り、再生方向に依存しない。
+const axisCache = new WeakMap();
+export function axisAt(dataset, time) {
+  if (!Number.isFinite(time) || time < dataset.times[0] || time > dataset.times.at(-1)) throw new RangeError('時点が範囲外です。');
+  if (!axisCache.has(dataset)) {
+    const extents = dataset.times.map(t => {
+      const values = dataset.frames.get(t).map(row => row.value);
+      return {min: Math.min(0, ...values), max: Math.max(0, ...values)};
+    });
+    const globalMin = Math.min(...extents.map(e => e.min));
+    const globalMax = Math.max(...extents.map(e => e.max));
+    const floor = Math.max(Math.abs(globalMin), globalMax) * .01 || 1;
+    const nodes = extents.map((_, i) => {
+      const neighbors = extents.slice(Math.max(0, i - 1), i + 2);
+      return {
+        min: Math.min(globalMin < 0 ? -floor : 0, ...neighbors.map(e => e.min * 1.12)),
+        max: Math.max(globalMax > 0 || globalMin === 0 ? floor : 0, ...neighbors.map(e => e.max * 1.12))
+      };
+    });
+    axisCache.set(dataset, nodes);
+  }
+  const nodes = axisCache.get(dataset);
+  const next = dataset.times.findIndex(t => t > time);
+  if (next < 0) return {...nodes.at(-1)};
+  if (next === 0) return {...nodes[0]};
+  const left = next - 1;
+  const ratio = (time - dataset.times[left]) / (dataset.times[next] - dataset.times[left]);
+  return {min: nodes[left].min * (1 - ratio) + nodes[next].min * ratio,
+          max: nodes[left].max * (1 - ratio) + nodes[next].max * ratio};
+}
+
 export function createRenderer(element, echarts, dataset, options = {}) {
   const settings = resolveSettings(options);
   const chart = echarts.init(element);
   let currentRows = [];
   chart.setOption({
     grid: {left: 120, right: 150, top: 28, bottom: 38},
-    xAxis: {type: 'value', name: dataset.metric.unit},
+    xAxis: {type: 'value', name: dataset.metric.unit, axisLine: {onZero: false},
+      axisLabel: {formatter: value => Number(value).toLocaleString('ja-JP', {maximumSignificantDigits: 5})}},
     yAxis: {type: 'value', inverse: true, min: -0.5, max: 0.5, show: false},
     series: [{type: 'custom', dimensions: ['value', 'position'], encode: {x: 0, y: 1}, clip: false,
       renderItem(params, api) {
@@ -135,7 +168,8 @@ export function createRenderer(element, echarts, dataset, options = {}) {
     seek(time) {
       const layout = layoutAt(dataset, time, settings);
       currentRows = layout.rows;
-      chart.setOption({yAxis: {max: layout.count - 0.5}, series: [{data: currentRows.map(r => ({id: r.id, value: [r.value, r.position]}))}]});
+      const axis = axisAt(dataset, time);
+      chart.setOption({xAxis: {min: axis.min, max: axis.max}, yAxis: {max: layout.count - 0.5}, series: [{data: currentRows.map(r => ({id: r.id, value: [r.value, r.position]}))}]});
     },
     resize() { chart.resize(); },
     destroy() { chart.dispose(); }
