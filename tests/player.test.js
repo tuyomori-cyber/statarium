@@ -200,3 +200,67 @@ test('EChartsのSVG出力に棒・名前・実測ゼロを描き、出現前は�
   assert.match(svg, /#5470c6/);
   renderer.destroy();
 });
+
+test('交差時点を中心に300msで順位を入れ替え、値は線形に変わる', async () => {
+  const {layoutAt} = await import('../web/js/renderer.js');
+  const ds = {times: [2020, 2021], frames: new Map([
+    [2020, [{id: 'a', name: 'A', value: 100}, {id: 'b', name: 'B', value: 60}]],
+    [2021, [{id: 'a', name: 'A', value: 20}, {id: 'b', name: 'B', value: 140}]]
+  ])};
+  const position = (t, id, options) => layoutAt(ds, t, options).rows.find(r => r.id === id).position;
+  assert.equal(position(2020.125, 'a'), 0);
+  assert.ok(Math.abs(position(2020.25, 'a') - .5) < 1e-9);
+  assert.equal(position(2020.375, 'a'), 1);
+  assert.equal(layoutAt(ds, 2020.25).rows.find(r => r.id === 'a').value, 80);
+  assert.ok(Math.abs(position(2020.25, 'a', {rankMoveMs: 600}) - .5) < 1e-9);
+  assert.ok(position(2020.125, 'a', {rankMoveMs: 600}) > 0);
+  assert.deepEqual(layoutAt(ds, 2020.25), layoutAt(ds, 2020.25));
+});
+
+test('年境界付近の交差は年をまたいで300msを保つ', async () => {
+  const {layoutAt} = await import('../web/js/renderer.js');
+  const ds = {times: [2020, 2021, 2022], frames: new Map([
+    [2020, [{id: 'a', name: 'A', value: 100}, {id: 'b', name: 'B', value: 5}]],
+    [2021, [{id: 'a', name: 'A', value: 0}, {id: 'b', name: 'B', value: 5}]],
+    [2022, [{id: 'a', name: 'A', value: -100}, {id: 'b', name: 'B', value: 5}]]
+  ])};
+  const position = layoutAt(ds, 2021).rows.find(row => row.id === 'a').position;
+  assert.ok(position > .5 && position < 1);
+  assert.equal(layoutAt(ds, 2021.1).rows.find(row => row.id === 'a').position, 1);
+});
+
+test('設定は時間を独立して指定し、不正値を拒否する', async () => {
+  const {resolveSettings} = await import('../web/js/settings.js');
+  assert.deepEqual(resolveSettings(), {millisecondsPerYear: 1200, rankMoveMs: 300, appearanceMs: 400, valueInterpolation: 'linear', movementEasing: 'ease-in-out'});
+  assert.equal(resolveSettings({appearanceMs: 900}).rankMoveMs, 300);
+  for (const settings of [{rankMoveMs: 0}, {millisecondsPerYear: Infinity}, {appearanceMs: -1}, {movementEasing: 'unknown'}]) assert.throws(() => resolveSettings(settings));
+});
+
+test('同時交差と連続する操作は安定し、同時点は同じ位置を返す', async () => {
+  const {layoutAt} = await import('../web/js/renderer.js');
+  const ds = {times: [2020, 2021], frames: new Map([
+    [2020, [{id: 'a', name: 'A', value: 30}, {id: 'b', name: 'B', value: 20}, {id: 'c', name: 'C', value: 10}]],
+    [2021, [{id: 'a', name: 'A', value: 10}, {id: 'b', name: 'B', value: 20}, {id: 'c', name: 'C', value: 30}]]
+  ])};
+  const start = layoutAt(ds, 2020.5);
+  assert.deepEqual(start.rows.map(row => row.id), ['a', 'b', 'c']);
+  for (const row of start.rows) assert.ok(Math.abs(row.position - 1) < 1e-9);
+  layoutAt(ds, 2020.8);
+  layoutAt(ds, 2020.2);
+  assert.deepEqual(layoutAt(ds, 2020.5), start);
+});
+
+test('出現と消失は順位移動とは別の400msで滑らかに動く', async () => {
+  const {layoutAt} = await import('../web/js/renderer.js');
+  const ds = {times: [2020, 2021], frames: new Map([
+    [2020, [{id: 'a', name: 'A', value: 80}]],
+    [2021, [{id: 'b', name: 'B', value: 90}]]
+  ])};
+  assert.deepEqual(layoutAt(ds, 2020.3).rows.map(row => row.id), ['a']);
+  const halfway = layoutAt(ds, 2020.5).rows;
+  assert.equal(halfway.length, 2);
+  assert.equal(halfway.find(row => row.id === 'a').value, 80);
+  assert.equal(halfway.find(row => row.id === 'b').value, 90);
+  assert.deepEqual(layoutAt(ds, 2020.7).rows.map(row => row.id), ['b']);
+  assert.equal(layoutAt(ds, 2020.3, {appearanceMs: 800}).rows.length, 2);
+});

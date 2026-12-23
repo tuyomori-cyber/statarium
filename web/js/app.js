@@ -1,6 +1,7 @@
 import {prepareDataset} from './data.js';
 import {createTimeline} from './timeline.js';
 import {createRenderer} from './renderer.js';
+import {resolveSettings} from './settings.js';
 
 const byId = id => document.getElementById(id);
 try {
@@ -12,7 +13,8 @@ try {
   byId('title').textContent = meta.title;
   byId('description').textContent = meta.description || '';
   byId('source').textContent = `出典：${meta.source?.publisher || '未設定'} ${meta.source?.title || ''}`;
-  const renderer = createRenderer(byId('chart'), globalThis.echarts, dataset);
+  const settings = resolveSettings(meta.chart?.animation);
+  const renderer = createRenderer(byId('chart'), globalThis.echarts, dataset, settings);
   const slider = byId('time');
   slider.min = dataset.times[0];
   slider.max = dataset.times.at(-1);
@@ -26,7 +28,7 @@ try {
     byId('year').textContent = label;
     byId('play').disabled = playing;
     byId('pause').disabled = !playing;
-  });
+  }, settings);
   slider.addEventListener('input', () => timeline.seek(Number(slider.value)));
   byId('play').addEventListener('click', () => timeline.play());
   byId('pause').addEventListener('click', () => timeline.pause());

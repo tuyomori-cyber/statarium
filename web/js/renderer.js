@@ -1,3 +1,5 @@
+import {resolveSettings} from './settings.js';
+
 const rank = (a, b) => b.value - a.value || a.id.localeCompare(b.id);
 
 // 位置も値も時点だけから算出し、逆再生や任意位置への移動で同じ結果にする。
@@ -17,28 +19,91 @@ export function valuesAt(dataset, time) {
   });
 }
 
-export function layoutAt(dataset, time) {
-  const rows = valuesAt(dataset, time);
-  const count = Math.max(1, ...dataset.times.map(t => dataset.frames.get(t).length));
-  if (dataset.frames.has(time)) {
-    const sorted = rows.sort(rank);
-    return {rows: sorted.map((r, position) => ({...r, position})), count};
+const cache = new WeakMap();
+const ease = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+const idOrder = (a, b) => a.localeCompare(b);
+const pairKey = (a, b) => JSON.stringify([a, b]);
+
+// 年ごとの交差を事前計算する。同時点の折り返しは前後の順位が同じなら相殺する。
+function crossingEvents(dataset) {
+  if (cache.has(dataset)) return cache.get(dataset);
+  const groups = new Map();
+  for (let i = 0; i < dataset.times.length - 1; i++) {
+    const t0 = dataset.times[i], t1 = dataset.times[i + 1];
+    const left = new Map(dataset.frames.get(t0).map(r => [r.id, r.value]));
+    const right = new Map(dataset.frames.get(t1).map(r => [r.id, r.value]));
+    const ids = [...left.keys()].filter(id => right.has(id)).sort(idOrder);
+    for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
+      const first = ids[a], second = ids[b];
+      const d0 = left.get(first) - left.get(second), d1 = right.get(first) - right.get(second);
+      const before = d0 >= 0, after = d1 >= 0; // 同値はID順
+      if (before === after) continue;
+      const fraction = d0 === 0 ? 0 : d1 === 0 ? 1 : d0 / (d0 - d1);
+      const time = t0 + fraction * (t1 - t0);
+      const key = pairKey(first, second);
+      if (!groups.has(key)) groups.set(key, []);
+      const events = groups.get(key), previous = events.at(-1);
+      if (previous && Math.abs(previous.time - time) < 1e-10) previous.after = after;
+      else events.push({time, before, after});
+    }
   }
-  const nextIndex = dataset.times.findIndex(t => t > time);
-  const first = dataset.times[nextIndex - 1], last = dataset.times[nextIndex];
-  const yearProgress = (time - first) / (last - first);
-  const progress = Math.max(0, Math.min(1, (yearProgress - 0.4) / 0.2));
-  const left = [...dataset.frames.get(first)].sort(rank), right = [...dataset.frames.get(last)].sort(rank);
-  const leftRank = new Map(left.map((r, i) => [r.id, i]));
-  const rightRank = new Map(right.map((r, i) => [r.id, i]));
-  const entering = right.filter(r => !leftRank.has(r.id));
-  const leaving = left.filter(r => !rightRank.has(r.id));
-  entering.forEach((r, i) => leftRank.set(r.id, count + i));
-  leaving.forEach((r, i) => rightRank.set(r.id, count + i));
-  return {count, rows: rows.map(r => ({...r, position: leftRank.get(r.id) * (1 - progress) + rightRank.get(r.id) * progress})).sort(rank)};
+  for (const [key, events] of groups) groups.set(key, events.filter(e => e.before !== e.after));
+  cache.set(dataset, groups);
+  return groups;
 }
 
-export function createRenderer(element, echarts, dataset) {
+export function layoutAt(dataset, time, options = {}) {
+  const settings = resolveSettings(options);
+  const rows = valuesAt(dataset, time);
+  const count = Math.max(1, ...dataset.times.map(t => dataset.frames.get(t).length));
+  const currentIndex = dataset.times.findIndex(t => t > time);
+  const first = currentIndex < 0 ? null : dataset.times[currentIndex - 1];
+  const last = currentIndex < 0 ? null : dataset.times[currentIndex];
+  const motionWidth = settings.appearanceMs / settings.millisecondsPerYear;
+  const previous = first === null ? null : new Set(dataset.frames.get(first).map(r => r.id));
+  const next = last === null ? null : new Set(dataset.frames.get(last).map(r => r.id));
+  const weighted = rows.map(row => {
+    let presence = 1;
+    if (row.sourceYear !== undefined) {
+      const phase = ease((time - (first + (last - first) / 2)) / motionWidth + .5);
+      presence = previous.has(row.id) ? 1 - phase : phase;
+    }
+    return {...row, presence};
+  }).filter(row => row.presence > 0);
+  const events = crossingEvents(dataset);
+  const rankWidth = settings.rankMoveMs / settings.millisecondsPerYear;
+  const ids = weighted.map(r => r.id).sort(idOrder);
+  const positions = weighted.map(row => {
+    let position = 0;
+    for (const other of weighted) {
+      if (other.id === row.id) continue;
+      const [a, b] = [row.id, other.id].sort(idOrder);
+      const aIsRow = a === row.id;
+      const aValue = aIsRow ? row.value : other.value;
+      const bValue = aIsRow ? other.value : row.value;
+      let aAhead = aValue >= bValue ? 1 : 0;
+      // 同じ組の移動が重なる場合も、各イベントの寄与を重ねて連続性を保つ。
+      if (row.sourceYear === undefined && other.sourceYear === undefined) {
+        const active = (events.get(pairKey(a, b)) || []).filter(event => Math.abs(time - event.time) <= rankWidth / 2);
+        if (active.length) {
+          aAhead = Number(active[0].before);
+          for (const event of active) {
+            const phase = ease((time - event.time) / rankWidth + .5);
+            aAhead += (Number(event.after) - Number(event.before)) * phase;
+          }
+        }
+      }
+      aAhead = Math.max(0, Math.min(1, aAhead));
+      position += other.presence * (aIsRow ? 1 - aAhead : aAhead);
+    }
+    const offscreen = count + ids.indexOf(row.id);
+    return {...row, position: row.presence * position + (1 - row.presence) * offscreen};
+  });
+  return {count, rows: positions.sort(rank)};
+}
+
+export function createRenderer(element, echarts, dataset, options = {}) {
+  const settings = resolveSettings(options);
   const chart = echarts.init(element);
   let currentRows = [];
   chart.setOption({
@@ -68,7 +133,7 @@ export function createRenderer(element, echarts, dataset) {
   });
   return {
     seek(time) {
-      const layout = layoutAt(dataset, time);
+      const layout = layoutAt(dataset, time, settings);
       currentRows = layout.rows;
       chart.setOption({yAxis: {max: layout.count - 0.5}, series: [{data: currentRows.map(r => ({id: r.id, value: [r.value, r.position]}))}]});
     },
