@@ -24,21 +24,24 @@
     });
   }
   function shellQuote(value) {
-    if (typeof value !== 'string' || !value.trim()) throw new Error('抽出結果フォルダと新規出力フォルダを入力してください。');
+    if (typeof value !== 'string' || !value.trim()) throw new Error('抽出済みページのフォルダと新規出力フォルダを入力してください。');
     if (/[\x00-\x1f\x7f]/.test(value)) throw new Error('フォルダ名に改行や制御文字は使えません。');
     if (value.startsWith('-')) throw new Error('「-」で始まるフォルダ名は ./ を付けて指定してください。');
     return "'" + value.replace(/'/g, "'\\''") + "'";
   }
-  function buildCommand(candidate, source, output) {
-    if (!candidate || typeof candidate.id !== 'string' || !/^p[1-9]\d*-t[1-9]\d*$/.test(candidate.id) || candidate.format_supported !== true || candidate.warnings.length) throw new Error('整形対応の候補を選択してください。');
-    const quotedSource = shellQuote(source), quotedOutput = shellQuote(output);
+  function sourceDirectory(candidate) {
     if (typeof candidate.path !== 'string') throw new Error('候補の抽出元ページを確認できません。');
     const slash = candidate.path.lastIndexOf('/');
     const filename = candidate.path.slice(slash + 1);
     if (filename !== 'page.txt' && filename !== `page-${candidate.pdf_page}.txt`) throw new Error('候補のページファイル名を確認できません。');
+    return slash < 0 ? '.' : slash === 0 ? '/' : candidate.path.slice(0, slash);
+  }
+  function buildCommand(candidate, source, output) {
+    if (!candidate || typeof candidate.id !== 'string' || !/^p[1-9]\d*-t[1-9]\d*$/.test(candidate.id) || candidate.format_supported !== true || candidate.warnings.length) throw new Error('整形対応の候補を選択してください。');
+    const quotedSource = shellQuote(source), quotedOutput = shellQuote(output);
     const normalized = value => /^\/+$/u.test(value) ? '/' : value.replace(/\/+$/, '').replace(/^\.\//, '') || '.';
-    const parent = slash < 0 ? '.' : slash === 0 ? '/' : candidate.path.slice(0, slash);
-    if (normalized(source) !== normalized(parent)) throw new Error('抽出結果フォルダが候補の抽出元と一致しません。候補の詳細にあるページの親フォルダを入力してください。');
+    const parent = sourceDirectory(candidate);
+    if (normalized(source) !== normalized(parent)) throw new Error('抽出済みページのフォルダが候補の抽出元と一致しません。候補の詳細にあるページの親フォルダを入力してください。');
     return `python3 tools/gifu_table_candidates.py format ${quotedSource} --candidate ${shellQuote(candidate.id)} --output ${quotedOutput}`;
   }
   globalThis.CandidateViewer = Object.freeze({validateCandidates, shellQuote, buildCommand});
@@ -57,6 +60,10 @@
   }
   function select(item, button) {
     state.selected = item;
+    if (!el('source').value) {
+      try { const source = sourceDirectory(item); shellQuote(source); el('source').value = source; }
+      catch { /* 不正なパスは自動入力しない。 */ }
+    }
     for (const node of el('candidates').querySelectorAll('button')) node.setAttribute('aria-pressed', String(node === button));
     el('detail').hidden = false;
     text('detail-id', `PDF ${item.pdf_page}ページ / ${item.id}`);

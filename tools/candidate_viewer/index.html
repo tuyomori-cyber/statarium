@@ -12,7 +12,7 @@
   <main>
     <section class="step" aria-labelledby="load-title">
       <div class="number">01</div><div class="content"><h2 id="load-title">候補一覧を開く</h2><p>ターミナルで一覧をJSONに保存し、そのファイルを選択してください。</p>
-        <details><summary>一覧JSONの作り方</summary><p>プロジェクトのフォルダで、抽出結果フォルダを指定して実行します。保存先に同名ファイルがある場合、上書きされるので新しい名前を指定してください。</p><pre>python3 tools/gifu_table_candidates.py list workspace/extracted/抽出結果フォルダ &gt; workspace/extracted/候補一覧.json</pre></details>
+        <details><summary>一覧JSONの作り方</summary><p>プロジェクトのフォルダで実行します。候補一覧は抽出済みページと同じフォルダに保存できます。同名ファイルがある場合は上書きを避けて処理を中止します。</p><pre>(set -C; python3 tools/gifu_table_candidates.py list workspace/extracted/my-extraction &gt; workspace/extracted/my-extraction/candidates.json)</pre></details>
         <label class="file-label" for="file">JSONファイルを選ぶ</label><input id="file" type="file" accept=".json,application/json"><span id="filename" class="filename">未選択</span>
         <p id="message" class="message" role="status" aria-live="polite"></p>
       </div>
@@ -26,8 +26,9 @@
       </div>
     </section>
     <section class="step" aria-labelledby="command-title">
-      <div class="number">03</div><div class="content"><h2 id="command-title">整形コマンドを用意する</h2><p>対応済みの候補を選び、抽出結果フォルダと新しく作る出力先を入力してください。</p>
-        <div class="inputs"><label>抽出結果フォルダ<input id="source" type="text" placeholder="workspace/extracted/my-extraction" autocomplete="off"></label><label>新規出力フォルダ<input id="output" type="text" placeholder="workspace/extracted/新しい整形先" autocomplete="off"></label></div>
+      <div class="number">03</div><div class="content"><h2 id="command-title">整形コマンドを用意する</h2><p>対応済みの候補を選び、抽出元を確認して新しく作る出力先を入力してください。</p>
+        <div class="inputs"><label>抽出済みページのフォルダ<input id="source" type="text" placeholder="workspace/extracted/my-extraction" autocomplete="off"></label><label>新規出力フォルダ<input id="output" type="text" placeholder="workspace/extracted/新しい整形先" autocomplete="off"></label></div>
+        <p class="note">抽出元は候補情報から初期入力します。JSONを保存したフォルダとは異なる場合があります。</p>
         <p class="note">JSONを保存した後に抽出結果が変わった場合や、別のフォルダを指定した場合は、候補一覧を作り直して確認してください。出力先が既存の場合はCLIが拒否します。</p>
         <label for="command" class="command-label">プロジェクトのフォルダで実行</label><textarea id="command" readonly rows="3" placeholder="候補とフォルダを指定すると表示されます。"></textarea><button id="copy" type="button" disabled>コマンドをコピー</button><span id="copy-status" class="copy-status" role="status" aria-live="polite"></span>
         <p class="note">この画面はコマンドを実行しません。表示内容を確認してターミナルで実行してください。整形結果は未照合です。</p>

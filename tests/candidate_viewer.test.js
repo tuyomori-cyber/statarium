@@ -38,6 +38,7 @@ test('一覧表示・詳細選択・コマンド生成は文字列をHTMLとし�
   nodes.candidates.children[0].events.click();
   assert.equal(nodes['detail-id'].textContent, 'PDF 11ページ / p11-t1');
   assert.equal(nodes['detail-heading-text'].textContent, '平成３０年産');
+  assert.equal(nodes.source.value, extracted);
   nodes.source.value = extracted;
   nodes.output.value = 'workspace/extracted/新しい 出力';
   nodes.source.events.input();
@@ -50,6 +51,15 @@ test('一覧表示・詳細選択・コマンド生成は文字列をHTMLとし�
   assert.equal(nodes.command.value, '');
   assert.match(nodes['copy-status'].textContent, /一致しません/);
   assert.match(nodes['detail-years'].textContent, /2022年/);
+  nodes.candidates.children[0].events.click();
+  assert.equal(nodes.source.value, '別のフォルダ');
+});
+
+test('不正な抽出元パスは自動入力しない', async () => {
+  const {nodes} = mockUI();
+  await load(nodes, [valid({path:'bad\npath/page-11.txt'})]);
+  nodes.candidates.children[0].events.click();
+  assert.equal(nodes.source.value, '');
 });
 
 test('警告・未対応・不正JSONは整形コマンドを作らない', async () => {
