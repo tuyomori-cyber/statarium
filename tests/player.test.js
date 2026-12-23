@@ -76,8 +76,8 @@ test('観測時点間の表示値を時間に比例させ、元データを変�
   assert.throws(() => valuesAt(dataset, 2023), RangeError);
 });
 
-test('欠損の前後は掲載値の長さを保ち、透明度だけを変える', async () => {
-  const {valuesAt, createRenderer} = await import('../web/js/renderer.js');
+test('欠損の前後は掲載値を保ち、上下の位置を動かす', async () => {
+  const {valuesAt, layoutAt, createRenderer} = await import('../web/js/renderer.js');
   const m = {...meta, chart: {metric: 'area'}};
   const d = {entities: [{id: 'a', name: 'A', kind: 'item'}, {id: 'b', name: 'B', kind: 'item'}], metrics: [{id: 'area', name: '面積', unit: 'ha'}], records: [
     {time: 2020, entity: 'a', metric: 'area', value: 80}, {time: 2020, entity: 'b', metric: 'area', value: 0},
@@ -86,21 +86,22 @@ test('欠損の前後は掲載値の長さを保ち、透明度だけを変え�
   ]};
   const ds = prepareDataset(m, d);
   assert.deepEqual(valuesAt(ds, 2020).find(x => x.id === 'b').value, 0);
-  assert.deepEqual(valuesAt(ds, 2020.5).find(x => x.id === 'a'), {id: 'a', name: 'A', value: 80, opacity: .5, sourceYear: 2020});
+  assert.deepEqual(valuesAt(ds, 2020.5).find(x => x.id === 'a'), {id: 'a', name: 'A', value: 80, sourceYear: 2020});
   assert.equal(valuesAt(ds, 2021).some(x => x.id === 'a'), false);
-  assert.deepEqual(valuesAt(ds, 2021.5).find(x => x.id === 'a'), {id: 'a', name: 'A', value: 90, opacity: .5, sourceYear: 2022});
+  assert.deepEqual(valuesAt(ds, 2021.5).find(x => x.id === 'a'), {id: 'a', name: 'A', value: 90, sourceYear: 2022});
+  const before = layoutAt(ds, 2020.5).rows.find(x => x.id === 'a');
+  const after = layoutAt(ds, 2021.5).rows.find(x => x.id === 'a');
+  assert.equal(before.position, 1);
+  assert.equal(after.position, 1);
+  assert.deepEqual(layoutAt(ds, 2020.5), layoutAt(ds, 2020.5));
   const options = [];
   const renderer = createRenderer({}, {init: () => ({setOption: o => options.push(o), resize() {}, dispose() {}})}, ds);
   renderer.seek(2020.5);
-  const out = options.at(-1);
-  assert.equal(out.series[0].data[0].itemStyle.opacity, .5);
-  assert.match(out.series[0].data[0].label.color, /0\.5/);
-  assert.match(out.yAxis.data[0].textStyle.color, /0\.5/);
-  assert.equal(out.series[0].data[0].sourceYear, 2020);
+  assert.deepEqual(options.at(-1).series[0].data.find(x => x.id === 'a').value, [80, 1]);
   renderer.seek(2021);
   assert.equal(options.at(-1).series[0].data.some(x => x.id === 'a'), false);
   renderer.seek(2020.5);
-  assert.equal(options.at(-1).series[0].data[0].itemStyle.opacity, .5);
+  assert.deepEqual(options.at(-1).series[0].data.find(x => x.id === 'a').value, [80, 1]);
   renderer.destroy();
 });
 
@@ -110,7 +111,7 @@ test('描画は時点の値を順位順に渡し、対象IDを保持する', asy
   const chart = {setOption: value => options.push(value), resize() {}, dispose() {}};
   const renderer = createRenderer({}, {init: () => chart}, prepareDataset(meta, data));
   renderer.seek(2021);
-  assert.deepEqual(options.at(-1).series[0].data.map(x => [x.id, x.value]), [['b', 95], ['a', 80], ['c', 35], ['other', 0]]);
+  assert.deepEqual(options.at(-1).series[0].data.map(x => [x.id, x.value[0]]), [['b', 95], ['a', 80], ['c', 35], ['other', 0]]);
   renderer.destroy();
 });
 
@@ -142,7 +143,7 @@ test('アプリ起動時に最初の観測年を表示し、スライダー入�
     assert.equal(nodes.get('error').textContent, '');
     assert.equal(nodes.get('year').textContent, '2020年');
     assert.equal(Number(nodes.get('time').value), 2020);
-    assert.equal(options.at(-1).series[0].data.find(row => row.id === 'a').value, 100);
+    assert.equal(options.at(-1).series[0].data.find(row => row.id === 'a').value[0], 100);
     handlers.get('play:click')();
     assert.equal(nodes.get('play').disabled, true);
     animationFrame(99);
@@ -154,10 +155,44 @@ test('アプリ起動時に最初の観測年を表示し、スライダー入�
     nodes.get('time').value = '2020.5';
     handlers.get('time:input')();
     assert.match(nodes.get('year').textContent, /2020\.50年（表示上の補間）/);
-    assert.equal(options.at(-1).series[0].data.find(row => row.id === 'a').value, 90);
+    assert.equal(options.at(-1).series[0].data.find(row => row.id === 'a').value[0], 90);
   } finally {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
     }
   }
+});
+
+test('順位逆転の位置は時点に応じて連続し、観測年では値順になる', async () => {
+  const {layoutAt} = await import('../web/js/renderer.js');
+  const ds = {times: [2020, 2021], frames: new Map([
+    [2020, [{id: 'a', name: 'A', value: 100}, {id: 'b', name: 'B', value: 20}]],
+    [2021, [{id: 'a', name: 'A', value: 10}, {id: 'b', name: 'B', value: 90}]]
+  ])};
+  const positions = time => Object.fromEntries(layoutAt(ds, time).rows.map(row => [row.id, row.position]));
+  assert.deepEqual(positions(2020), {a: 0, b: 1});
+  assert.deepEqual(positions(2020.25), {a: .25, b: .75});
+  assert.deepEqual(positions(2021), {b: 0, a: 1});
+  assert.deepEqual(positions(2020.25), {a: .25, b: .75});
+});
+
+test('EChartsのSVG出力に棒・名前・実測ゼロを描き、出現前は未掲載を描かない', async () => {
+  const echarts = await import('echarts');
+  const {createRenderer} = await import('../web/js/renderer.js');
+  const m = {...meta, chart: {metric: 'area'}};
+  const d = {entities: [{id: 'a', name: 'Alpha', kind: 'item'}, {id: 'b', name: 'Beta', kind: 'item'}], metrics: [{id: 'area', name: 'Area', unit: 'ha'}], records: [
+    {time: 2020, entity: 'a', metric: 'area', value: 0}, {time: 2020, entity: 'b', metric: 'area', value: null, status: 'unlisted'},
+    {time: 2021, entity: 'a', metric: 'area', value: 2}, {time: 2021, entity: 'b', metric: 'area', value: 10}
+  ]};
+  let chart;
+  const renderer = createRenderer(null, {init: () => chart = echarts.init(null, null, {renderer: 'svg', ssr: true, width: 900, height: 380})}, prepareDataset(m, d));
+  renderer.seek(2020);
+  assert.match(chart.renderToSVGString(), /Alpha/);
+  assert.doesNotMatch(chart.renderToSVGString(), /Beta/);
+  renderer.seek(2020.75);
+  const svg = chart.renderToSVGString();
+  assert.match(svg, /Beta/);
+  assert.match(svg, /2021年の値/);
+  assert.match(svg, /#5470c6/);
+  renderer.destroy();
 });
