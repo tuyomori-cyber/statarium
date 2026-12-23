@@ -26,7 +26,8 @@ export function layoutAt(dataset, time) {
   }
   const nextIndex = dataset.times.findIndex(t => t > time);
   const first = dataset.times[nextIndex - 1], last = dataset.times[nextIndex];
-  const progress = (time - first) / (last - first);
+  const yearProgress = (time - first) / (last - first);
+  const progress = Math.max(0, Math.min(1, (yearProgress - 0.4) / 0.2));
   const left = [...dataset.frames.get(first)].sort(rank), right = [...dataset.frames.get(last)].sort(rank);
   const leftRank = new Map(left.map((r, i) => [r.id, i]));
   const rightRank = new Map(right.map((r, i) => [r.id, i]));

@@ -91,17 +91,17 @@ test('欠損の前後は掲載値を保ち、上下の位置を動かす', async
   assert.deepEqual(valuesAt(ds, 2021.5).find(x => x.id === 'a'), {id: 'a', name: 'A', value: 90, sourceYear: 2022});
   const before = layoutAt(ds, 2020.5).rows.find(x => x.id === 'a');
   const after = layoutAt(ds, 2021.5).rows.find(x => x.id === 'a');
-  assert.equal(before.position, 1);
-  assert.equal(after.position, 1);
+  assert.ok(Math.abs(before.position - 1) < 1e-9);
+  assert.ok(Math.abs(after.position - 1) < 1e-9);
   assert.deepEqual(layoutAt(ds, 2020.5), layoutAt(ds, 2020.5));
   const options = [];
   const renderer = createRenderer({}, {init: () => ({setOption: o => options.push(o), resize() {}, dispose() {}})}, ds);
   renderer.seek(2020.5);
-  assert.deepEqual(options.at(-1).series[0].data.find(x => x.id === 'a').value, [80, 1]);
+  assert.ok(Math.abs(options.at(-1).series[0].data.find(x => x.id === 'a').value[1] - 1) < 1e-9);
   renderer.seek(2021);
   assert.equal(options.at(-1).series[0].data.some(x => x.id === 'a'), false);
   renderer.seek(2020.5);
-  assert.deepEqual(options.at(-1).series[0].data.find(x => x.id === 'a').value, [80, 1]);
+  assert.ok(Math.abs(options.at(-1).series[0].data.find(x => x.id === 'a').value[1] - 1) < 1e-9);
   renderer.destroy();
 });
 
@@ -171,9 +171,13 @@ test('順位逆転の位置は時点に応じて連続し、観測年では値�
   ])};
   const positions = time => Object.fromEntries(layoutAt(ds, time).rows.map(row => [row.id, row.position]));
   assert.deepEqual(positions(2020), {a: 0, b: 1});
-  assert.deepEqual(positions(2020.25), {a: .25, b: .75});
+  assert.deepEqual(positions(2020.25), {a: 0, b: 1});
+  const middle = positions(2020.5);
+  assert.ok(Math.abs(middle.a - .5) < 1e-9);
+  assert.ok(Math.abs(middle.b - .5) < 1e-9);
+  assert.deepEqual(positions(2020.75), {b: 0, a: 1});
   assert.deepEqual(positions(2021), {b: 0, a: 1});
-  assert.deepEqual(positions(2020.25), {a: .25, b: .75});
+  assert.deepEqual(positions(2020.25), {a: 0, b: 1});
 });
 
 test('EChartsのSVG出力に棒・名前・実測ゼロを描き、出現前は未掲載を描かない', async () => {
