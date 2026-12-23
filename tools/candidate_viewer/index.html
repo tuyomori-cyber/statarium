@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>掲載年の候補 | Statarium</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="viewer.js"></script>
+</head>
+<body>
+  <header class="top"><div><span class="brand">STATARIUM <span> / 制作ツール</span></span><h1>掲載年の候補</h1><p>抽出したページから、整形する表を見つけます。</p></div><span class="local">ローカル専用</span></header>
+  <main>
+    <section class="step" aria-labelledby="load-title">
+      <div class="number">01</div><div class="content"><h2 id="load-title">候補一覧を開く</h2><p>ターミナルで一覧をJSONに保存し、そのファイルを選択してください。</p>
+        <details><summary>一覧JSONの作り方</summary><p>プロジェクトのフォルダで、抽出結果フォルダを指定して実行します。保存先に同名ファイルがある場合、上書きされるので新しい名前を指定してください。</p><pre>python3 tools/gifu_table_candidates.py list workspace/extracted/抽出結果フォルダ &gt; workspace/extracted/候補一覧.json</pre></details>
+        <label class="file-label" for="file">JSONファイルを選ぶ</label><input id="file" type="file" accept=".json,application/json"><span id="filename" class="filename">未選択</span>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+    <section class="step" aria-labelledby="candidate-title">
+      <div class="number">02</div><div class="content"><h2 id="candidate-title">表を選ぶ</h2><p>ページと掲載年を見て候補を選択してください。年や表が未確認の場合は原本で確認します。</p>
+        <div id="empty" class="empty">JSONファイルを開くと候補が表示されます。</div><div id="candidates" class="candidates" aria-label="表の候補"></div>
+        <section id="detail" class="detail" hidden aria-labelledby="detail-title"><div class="detail-heading"><h3 id="detail-title">選択した候補</h3><span id="detail-status" class="badge"></span></div><dl>
+          <div><dt>PDFページ・候補ID</dt><dd id="detail-id"></dd></div><div><dt>表の見出し</dt><dd id="detail-name"></dd></div><div><dt>原表の年表記</dt><dd id="detail-heading-text" class="source-text"></dd></div><div><dt>検出した年</dt><dd id="detail-years"></dd></div><div><dt>警告</dt><dd id="detail-warnings"></dd></div><div><dt>抽出元のページ</dt><dd id="detail-path" class="source-text"></dd></div>
+        </dl></section>
+      </div>
+    </section>
+    <section class="step" aria-labelledby="command-title">
+      <div class="number">03</div><div class="content"><h2 id="command-title">整形コマンドを用意する</h2><p>対応済みの候補を選び、抽出結果フォルダと新しく作る出力先を入力してください。</p>
+        <div class="inputs"><label>抽出結果フォルダ<input id="source" type="text" placeholder="workspace/extracted/my-extraction" autocomplete="off"></label><label>新規出力フォルダ<input id="output" type="text" placeholder="workspace/extracted/新しい整形先" autocomplete="off"></label></div>
+        <p class="note">JSONを保存した後に抽出結果が変わった場合や、別のフォルダを指定した場合は、候補一覧を作り直して確認してください。出力先が既存の場合はCLIが拒否します。</p>
+        <label for="command" class="command-label">プロジェクトのフォルダで実行</label><textarea id="command" readonly rows="3" placeholder="候補とフォルダを指定すると表示されます。"></textarea><button id="copy" type="button" disabled>コマンドをコピー</button><span id="copy-status" class="copy-status" role="status" aria-live="polite"></span>
+        <p class="note">この画面はコマンドを実行しません。表示内容を確認してターミナルで実行してください。整形結果は未照合です。</p>
+      </div>
+    </section>
+  </main><footer>原本との照合と利用条件の確認は別途必要です。</footer>
+</body>
+</html>
